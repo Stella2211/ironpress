@@ -40,6 +40,28 @@ void main() {
       );
     });
 
+    test(
+      'compressWebpPixels rejects invalid dimensions, length and quality',
+      () async {
+        final pixels = Uint8List(4);
+        for (final (width, height) in [(0, 1), (1, -1), (2, 1), (1, 16384)]) {
+          await expectLater(
+            Ironpress.compressWebpPixels(pixels, width: width, height: height),
+            throwsArgumentError,
+          );
+        }
+        await expectLater(
+          Ironpress.compressWebpPixels(
+            pixels,
+            width: 1,
+            height: 1,
+            quality: 101,
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
+
     test('probeFile throws on empty path', () {
       expect(() => Ironpress.probeFile(''), throwsA(isA<ArgumentError>()));
     });

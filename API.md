@@ -14,6 +14,7 @@ Complete API documentation for the `ironpress` Flutter plugin.
   - [compressFile](#ironpresscompressfile)
   - [compressFileToFile](#ironpresscompressfiletofile)
   - [compressBytes](#ironpresscompressbytes)
+  - [compressWebpPixels](#ironpresscompresswebppixels)
   - [compressBatch](#ironpresscompressbatch)
   - [probeFile](#ironpressprobefile)
   - [probeBytes](#ironpressprobebytes)
@@ -181,6 +182,33 @@ final webpResult = await Ironpress.compressBytes(
   quality: 80,
 );
 ```
+
+---
+
+### `Ironpress.compressWebpPixels`
+
+Encode an already resized RGBA8888 or BGRA8888 buffer as lossy WebP.
+This skips the intermediate PNG encode and decode for rendered thumbnails.
+Pass straight (unpremultiplied) alpha and tightly packed rows from top to bottom.
+
+```dart
+static Future<CompressResult> compressWebpPixels(
+  Uint8List pixels, {
+  required int width,
+  required int height,
+  bool bgra = false,
+  int quality = 80,
+})
+```
+
+The pixel count and dimensions are unchanged. `originalSize` counts the
+input pixel bytes. The native copy uses an additional 70-byte bitmap header.
+Use small, already-sized inputs to keep the copy bounded.
+
+- `ArgumentError` if either dimension is outside 1–16383, quality is outside
+  0–100, `pixels.length` differs from `width * height * 4`, or the native
+  input would exceed 256 MiB including the header.
+- `CompressException` if the native engine reports an error.
 
 ---
 

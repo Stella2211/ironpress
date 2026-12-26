@@ -619,6 +619,61 @@ void main() {
     });
   });
 
+  test('compressWebpPixels matches PNG for RGBA and BGRA subviews', () async {
+    if (!_nativeLibraryAvailable()) return;
+    const width = 3, height = 2;
+    const rows = [
+      [255, 0, 0, 255, 0, 255, 0, 64, 0, 0, 255, 0],
+      [0, 0, 255, 128, 0, 0, 0, 255, 255, 255, 255, 255],
+    ];
+    final png = Uint8List.fromList([
+      137,
+      80,
+      78,
+      71,
+      13,
+      10,
+      26,
+      10,
+      ..._pngChunk('IHDR', [..._be32(width), ..._be32(height), 8, 6, 0, 0, 0]),
+      ..._pngChunk(
+        'IDAT',
+        ZLibCodec().encode([
+          for (final row in rows) ...[0, ...row],
+        ]),
+      ),
+      ..._pngChunk('IEND', const []),
+    ]);
+    const quality = 76;
+    final expected = await Ironpress.compressBytes(
+      png,
+      format: CompressFormat.webpLossy,
+      quality: quality,
+    );
+    for (final bgra in [false, true]) {
+      final bytes = Uint8List.fromList([0, ...rows.expand((row) => row), 0]);
+      final pixels = Uint8List.sublistView(bytes, 1, bytes.length - 1);
+      if (bgra) {
+        for (var i = 0; i < pixels.length; i += 4) {
+          final red = pixels[i];
+          pixels[i] = pixels[i + 2];
+          pixels[i + 2] = red;
+        }
+      }
+      final result = await Ironpress.compressWebpPixels(
+        pixels,
+        width: width,
+        height: height,
+        bgra: bgra,
+        quality: quality,
+      );
+      expect(result.data, orderedEquals(expected.data!));
+      expect(result.originalSize, pixels.length);
+      expect(result.qualityUsed, quality);
+      expect((result.width, result.height), (width, height));
+    }
+  });
+
   group('Integration — format conversion', () {
     test('JPEG input → WebP lossy output', () async {
       CompressResult result;

@@ -333,10 +333,10 @@ class _TransferableCompressResult implements WorkerDisposable {
 
   /// Builds the public result. Must be called at most once, on the caller
   /// isolate: it takes ownership of the native output buffer.
-  CompressResult materialize() {
+  CompressResult materialize({int? inputSize}) {
     return CompressResult(
       data: output?.materialize(),
-      originalSize: originalSize,
+      originalSize: inputSize ?? originalSize,
       compressedSize: compressedSize,
       width: width,
       height: height,
@@ -781,10 +781,40 @@ class _BatchInputBuffers {
 
 // ─── Native helpers (worker side) ───────────────────────────────────────────
 
-Pointer<Uint8> _copyToNative(Uint8List data) {
-  final pointer = malloc<Uint8>(data.length);
-  pointer.asTypedList(data.length).setAll(0, data);
+Pointer<Uint8> _copyToNative(Uint8List data, {Uint8List? header}) {
+  final offset = header?.length ?? 0;
+  final length = offset + data.length;
+  final pointer = malloc<Uint8>(length);
+  final bytes = pointer.asTypedList(length);
+  if (header != null) {
+    bytes.setAll(0, header);
+  }
+  bytes.setAll(offset, data);
   return pointer;
+}
+
+/// A top-down 32-bit BMP lets the existing native decoder read packed pixels
+/// without PNG compression or a channel shuffle in Dart. BITMAPV3INFOHEADER
+/// includes an explicit alpha mask, so even fully transparent images survive.
+Uint8List _bitmapHeader(int width, int height, {required bool bgra}) {
+  const headerSize = 14 + 56;
+  final size = width * height * 4;
+  final header = ByteData(headerSize)
+    ..setUint16(0, 0x4D42, Endian.little) // BM
+    ..setUint32(2, headerSize + size, Endian.little)
+    ..setUint32(10, headerSize, Endian.little)
+    ..setUint32(14, 56, Endian.little)
+    ..setInt32(18, width, Endian.little)
+    ..setInt32(22, -height, Endian.little) // Rows start at the top.
+    ..setUint16(26, 1, Endian.little) // One plane.
+    ..setUint16(28, 32, Endian.little)
+    ..setUint32(30, 3, Endian.little) // BI_BITFIELDS
+    ..setUint32(34, size, Endian.little)
+    ..setUint32(54, bgra ? 0x00ff0000 : 0x000000ff, Endian.little)
+    ..setUint32(58, 0x0000ff00, Endian.little)
+    ..setUint32(62, bgra ? 0x000000ff : 0x00ff0000, Endian.little)
+    ..setUint32(66, 0xff000000, Endian.little);
+  return header.buffer.asUint8List();
 }
 
 /// Copies [data] into native memory owned by the calling isolate, runs
@@ -793,11 +823,13 @@ Pointer<Uint8> _copyToNative(Uint8List data) {
 /// died. This avoids an intermediate `TransferableTypedData` copy.
 Future<T> _runWithNativeCopy<T>(
   Uint8List data,
-  WorkerTask<T> Function(int address, int length) createTask,
-) async {
-  final pointer = _copyToNative(data);
+  WorkerTask<T> Function(int address, int length) createTask, {
+  Uint8List? header,
+}) async {
+  final pointer = _copyToNative(data, header: header);
   try {
-    return await _pool.run(createTask(pointer.address, data.length));
+    final length = data.length + (header?.length ?? 0);
+    return await _pool.run(createTask(pointer.address, length));
   } finally {
     malloc.free(pointer);
   }
@@ -1279,6 +1311,51 @@ class Ironpress {
       (address, length) => _CompressBufferTask(address, length, settings),
     );
     return result.materialize();
+  }
+
+  /// Encodes already-sized pixels as lossy WebP, preserving straight alpha.
+  ///
+  /// [pixels] must contain exactly [width] × [height] RGBA8888 pixels
+  /// (BGRA8888 if [bgra] is true), top to bottom with no row padding.
+  /// The result's original size counts just the pixel bytes.
+  static Future<CompressResult> compressWebpPixels(
+    Uint8List pixels, {
+    required int width,
+    required int height,
+    bool bgra = false,
+    int quality = 80,
+  }) async {
+    _validateQuality(quality: quality);
+    const maxDimension = 16383; // libwebp's WEBP_MAX_DIMENSION
+    RangeError.checkValueInInterval(width, 1, maxDimension, 'width');
+    RangeError.checkValueInInterval(height, 1, maxDimension, 'height');
+    final inputSize = pixels.length;
+    if (inputSize != width * height * 4) {
+      throw ArgumentError.value(
+        inputSize,
+        'pixels.length',
+        'expected 4 bytes per pixel for ${width}x$height',
+      );
+    }
+    final header = _bitmapHeader(width, height, bgra: bgra);
+    // Match MAX_INPUT_SIZE in rust/src/lib.rs before allocating the copy.
+    if (inputSize + header.length > 256 * 1024 * 1024) {
+      throw ArgumentError('Pixel buffer exceeds the native input limit');
+    }
+    final settings = _CompressSettings.resolve(
+      quality: quality,
+      allowResize: false,
+      format: CompressFormat.webpLossy,
+      keepMetadata: false,
+      jpeg: const JpegOptions(),
+      png: const PngOptions(),
+    );
+    final result = await _runWithNativeCopy(
+      pixels,
+      (address, length) => _CompressBufferTask(address, length, settings),
+      header: header,
+    );
+    return result.materialize(inputSize: inputSize);
   }
 
   /// Batch compress multiple images using Rust's rayon thread pool.
