@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:ironpress/ironpress.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../shared/image_card.dart';
 import '../shared/stat_row.dart';

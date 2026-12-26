@@ -12,6 +12,7 @@ dependencies:
   image: ^4.14.0
   ironpress:
     path: ../
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
