@@ -9,7 +9,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  FLUTTER_VERSION: '3.47.7'
+  FLUTTER_VERSION: '3.50.4'
 
 jobs:
   build-android:
@@ -43,7 +43,7 @@ jobs:
           cargo ndk \
             --target ${{ matrix.target }} \
             --platform 21 \
-            build --release
+            build --release --locked
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -61,7 +61,7 @@ jobs:
 
       - name: Build Windows library
         working-directory: rust
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -82,7 +82,7 @@ jobs:
 
       - name: Build Linux library
         working-directory: rust
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -196,14 +196,9 @@ jobs:
           find darwin/ironpress/Frameworks -type f -exec ls -lh {} \;
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2.23.0
+        uses: subosito/flutter-action@v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-
-      # Keep rust/Cargo.lock consistent with rust/Cargo.toml so the committed
-      # lockfile records the dependency versions the binaries were built from.
-      - name: Regenerate Cargo.lock
-        run: cargo generate-lockfile --manifest-path rust/Cargo.toml
 
       # Commit locally BEFORE validation: `flutter pub publish --dry-run`
       # exits 65 when checked-in files are dirty, so the tree must be clean
@@ -215,7 +210,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git add -f \
-            rust/Cargo.lock \
             android/src/main/jniLibs/ \
             windows/libs/ \
             linux/libs/ \
@@ -284,7 +278,7 @@ jobs:
   #         name: ironpress-packaged
   #
   #     - name: Setup Flutter
-  #       uses: subosito/flutter-action@v2.23.0
+  #       uses: subosito/flutter-action@v2.24.0
   #       with:
   #         flutter-version: ${{ env.FLUTTER_VERSION }}
   #

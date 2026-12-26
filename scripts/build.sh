@@ -50,7 +50,7 @@ build_android() {
         (cd "$RUST_DIR" && cargo ndk \
             --target "$target" \
             --platform 21 \
-            build --release)
+            build --release --locked)
 
         local out_dir="$PROJECT_DIR/android/src/main/jniLibs/$abi"
         mkdir -p "$out_dir"
@@ -69,7 +69,7 @@ build_windows() {
     local out_dir="$PROJECT_DIR/windows/libs"
     mkdir -p "$out_dir"
 
-    (cd "$RUST_DIR" && cargo build --release)
+    (cd "$RUST_DIR" && cargo build --release --locked)
     cp "$RUST_DIR/target/release/ironpress.dll" "$out_dir/"
 
     local size=$(du -h "$out_dir/ironpress.dll" | cut -f1)
@@ -207,7 +207,7 @@ build_apple() {
         log "  → $target"
         IPHONEOS_DEPLOYMENT_TARGET="$APPLE_IOS_MIN" \
         MACOSX_DEPLOYMENT_TARGET="$APPLE_MACOS_MIN" \
-            apple_cargo build --release --lib --target "$target"
+            apple_cargo build --release --locked --lib --target "$target"
     done
 
     local rel="$RUST_DIR/target"

@@ -38,11 +38,11 @@ These change output bytes (and sometimes `qualityUsed`, `iterations`, `width`/`h
 
 ### Toolchain and dependency upgrades
 
-- Builds packaged native libraries with Rust 1.99.0 and Android NDK r30 (30.0.16248370).
-- Updates libc to 0.2.190 and refreshes the Rust lockfile (cc 1.8.0, zlib-rs 0.6.8, libdeflater 1.26.1, zerocopy 0.8.63, and others).
-- Refreshes the Android Gradle Plugin to 9.4.1 and CI Flutter to 3.47.7.
-- Updates example dependencies to image 4.12.0 and flutter_image_compress 2.5.1.
-- Rebuilds all packaged native libraries from the updated lockfile. No public Dart API changes.
+- Updates webpx to 0.5.1, libwebp-sys to 0.14.5, mozjpeg-rs to 0.10.0, zune-jpeg to 0.5.19, fast_image_resize to 6.2.0 and libc to 0.2.192.
+- Builds every packaged native library from the committed Cargo.lock.
+- Refreshes the Android Gradle Plugin to 9.5.3 and CI Flutter to 3.50.4.
+- Updates example dependencies to image 4.14.0 and flutter_image_compress 2.5.1.
+- No public Dart API changes.
 
 ---
 
